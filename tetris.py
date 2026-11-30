@@ -16,10 +16,9 @@ class Game:
             root, width= COLS*CELL, height=ROWS*CELL, bg=BACKGROUND, highlightthickness=0
         )
         self.canvas.pack(padx=12,pady=12)
-        self.piece = SQUARE.copy()
-        self.x = COLS//2-1
-        self.y = 0
-        self.color = "#facc15"
+        self.board = [[None for _ in range(COLS)] for _ in range(ROWS)]
+        self.game_over = False
+        self.spawn_piece()
         root.bind("<KeyPress>", self.on_key)
         self.draw()
         self.root.after(FALL_MS, self.tick)
@@ -28,10 +27,16 @@ class Game:
         self.canvas.delete("all")
         for y in range(ROWS):
             for x in range(COLS):
-                self.draw_cell(x,y,BACKGROUND)
-        for dx, dy in self.piece:
-            self.draw_cell(self.x + dx, self.y + dy, self.color)
-                
+                self.draw_cell(x,y, self.board[y][x] or BACKGROUND)
+        if not self.game_over:
+            for dx,dy in self.piece:
+                self.draw_cell(self.x + dx, self.y+dy, self.color)
+        else:
+            self.canvas.create_text(
+                COLS * CELL // 2, ROWS * CELL // 2,
+                text="GAME OVER", fill="white", font=("Arial", 22, "bold"),
+            )
+        
     def draw_cell(self,x,y,color):
         self.canvas.create_rectangle(
             x*CELL, y*CELL, (x+1)*CELL, (y+1)*CELL,
@@ -43,16 +48,20 @@ class Game:
             board_x, board_y = x+dx, y+dy
             if not (0<=board_x<COLS and 0<=board_y<ROWS):
                 return False
-        return True    
+            if self.board[board_y][board_x] is not None:
+                return False
+        return True  
     
     def move(self, dx, dy):
+        if self.game_over:
+            return False
         if not self.can_place(self.piece, self.x+dx, self.y+dy):
             return False
         self.x+=dx
         self.y+=dy
         self.draw()
         return True
-    
+
     def on_key(self, event):
         key = event.keysym.lower()
         if key in ("left","a"):
@@ -60,12 +69,32 @@ class Game:
         elif key in ("right", "d"):
             self.move(1,0)
         elif key in ("down", "s"):
-            self.move(0,1)
+            self.step_down()
     
     def tick(self):
-        self.move(0,1)
+        if not self.game_over:
+            self.step_down()        
         self.root.after(FALL_MS, self.tick)
     
+    def spawn_piece(self):
+        self.piece = SQUARE.copy()
+        self.x = COLS//2-1
+        self.y = 0
+        self.color = "#facc15"
+        if not self.can_place(self.piece, self.x, self.y):
+            self.game_over = True
+            
+    def step_down(self):
+        if self.game_over:
+            return
+        if not self.move(0,1):
+            self.lock_piece()
+            self.spawn_piece()
+            self.draw()
+            
+    def lock_piece(self):
+        for dx, dy in self.piece:
+            self.board[self.y + dy][self.x + dx] = self.color
     
 
 if __name__ == "__main__":
